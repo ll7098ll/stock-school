@@ -1,43 +1,62 @@
 <div align="center">
 
-# 📈 스탁스쿨 (StockSchool)
+![스탁스쿨 (StockSchool) Banner](./docs/assets/banner.svg)
 
-### 실전 금융투자 교육 시뮬레이터
+# 스탁스쿨 (StockSchool)
 
-<p align="center">
-  <strong>학생들을 위한 게임형 모의 주식 투자 플랫폼</strong><br/>
-  뉴스를 분석하고, 주식을 사고팔며, 투자의 세계를 안전하게 경험하세요!
-</p>
+**뉴스 분석과 모의 매매로 배우는 초·중등 실전 금융투자 교육 시뮬레이터**  
+*Gamified Financial Literacy & Mock Stock Market Education Simulator*
 
-<p align="center">
-  <img src="https://img.shields.io/badge/React-19.2-61DAFB?style=for-the-badge&logo=react&logoColor=white" alt="React" />
-  <img src="https://img.shields.io/badge/TypeScript-6.0-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
-  <img src="https://img.shields.io/badge/Vite-8.0-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite" />
-  <img src="https://img.shields.io/badge/TailwindCSS-4.3-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="TailwindCSS" />
-  <img src="https://img.shields.io/badge/Firebase-12.13-DD2C00?style=for-the-badge&logo=firebase&logoColor=white" alt="Firebase" />
-</p>
+![React](https://img.shields.io/badge/React-19_TypeScript-3178C6?style=flat-square&logo=react&logoColor=61DAFB) ![FinEd](https://img.shields.io/badge/FinEd-34_Virtual_Stocks-059669?style=flat-square) ![Mode](https://img.shields.io/badge/Mode-Guest_&_Cloud_Sync-D97706?style=flat-square) [![License: MIT](https://img.shields.io/badge/License-MIT-10B981?style=flat-square)](./LICENSE) [![Live Demo](https://img.shields.io/badge/Live_Demo-GitHub_Pages-10B981?style=flat-square&logo=githubpages&logoColor=white)](https://ll7098ll.github.io/stock-school/)
 
-<p align="center">
-  <img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="License" />
-  <img src="https://img.shields.io/badge/PRs-Welcome-brightgreen?style=flat-square" alt="PRs Welcome" />
-  <img src="https://img.shields.io/badge/Made_with-❤️-red?style=flat-square" alt="Made with Love" />
-  <img src="https://img.shields.io/badge/한국어-지원-blue?style=flat-square" alt="Korean" />
-</p>
-
----
-
-[📋 소개](#-프로젝트-소개) •
-[✨ 기능](#-주요-기능) •
-[🏗️ 기술 스택](#️-기술-스택) •
-[🚀 시작하기](#-시작하기) •
-[🎮 게임 가이드](#-게임-플레이-가이드) •
-[📊 아키텍처](#-시스템-아키텍처) •
-[📖 문서](#-문서) •
-[🤝 기여하기](#-기여하기)
+[🌐 라이브 데모](https://ll7098ll.github.io/stock-school/) · [✨ 핵심 기능](#-핵심-기능) · [🏗️ 아키텍처 & 흐름](#️-아키텍처-및-워크플로) · [📖 상세 문서](#-상세-안내-및-가이드)
 
 </div>
 
 ---
+
+## ✨ 핵심 기능
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="./docs/assets/icons/f1.svg" width="32" align="left" hspace="10" alt="교육 안전성 검증 34개 가상 기업 시장" />
+      <strong>교육 안전성 검증 34개 가상 기업 시장</strong><br/><br/>
+      실제 종목 투기 위험 없이 IT·바이오·친환경·소비재 등 다양한 산업군의 34개 가상 기업으로 시장 구조를 학습합니다.
+    </td>
+    <td width="50%" valign="top">
+      <img src="./docs/assets/icons/f2.svg" width="32" align="left" hspace="10" alt="뉴스 분석 기반 주가 변동 시뮬레이션" />
+      <strong>뉴스 분석 기반 주가 변동 시뮬레이션</strong><br/><br/>
+      거시경제·기업 뉴스를 읽고 호재·악재를 추론해 매수·매도 의사결정을 내리는 탐구형 금융 수업을 지원합니다.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="./docs/assets/icons/f3.svg" width="32" align="left" hspace="10" alt="실시간 포트폴리오 · 수익률 · 거래 내역" />
+      <strong>실시간 포트폴리오 · 수익률 · 거래 내역</strong><br/><br/>
+      보유 비중, 평가 손익, 분산 투자 지표를 직관적인 차트와 대시보드로 추적하며 위험 관리 습관을 기릅니다.
+    </td>
+    <td width="50%" valign="top">
+      <img src="./docs/assets/icons/f4.svg" width="32" align="left" hspace="10" alt="무로그인 게스트 모드 & 클라우드 동기화" />
+      <strong>무로그인 게스트 모드 & 클라우드 동기화</strong><br/><br/>
+      GitHub Pages에서 로그인 없이 로컬 게스트 모드로 즉시 체험 가능하며, Firebase 연동 시 학급 클라우드 저장도 지원합니다.
+    </td>
+  </tr>
+</table>
+
+---
+
+## 🏗️ 아키텍처 및 워크플로
+
+<div align="center">
+
+![스탁스쿨 (StockSchool) Architecture & Workflow](./docs/assets/architecture.svg)
+
+</div>
+
+---
+
+## 📖 상세 안내 및 가이드
 
 ## 📋 프로젝트 소개
 

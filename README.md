@@ -7,9 +7,9 @@
 **뉴스 분석과 모의 매매로 배우는 초·중등 실전 금융투자 교육 시뮬레이터**  
 *Gamified Financial Literacy & Mock Stock Market Education Simulator*
 
-![React](https://img.shields.io/badge/React-19_TypeScript-3178C6?style=flat-square&logo=react&logoColor=61DAFB) ![FinEd](https://img.shields.io/badge/FinEd-34_Virtual_Stocks-059669?style=flat-square) ![Mode](https://img.shields.io/badge/Mode-Guest_&_Cloud_Sync-D97706?style=flat-square) [![License: MIT](https://img.shields.io/badge/License-MIT-10B981?style=flat-square)](./LICENSE) [![Live Demo](https://img.shields.io/badge/Live_Demo-GitHub_Pages-10B981?style=flat-square&logo=githubpages&logoColor=white)](https://ll7098ll.github.io/stock-school/)
+![React](https://img.shields.io/badge/React-19_TypeScript-3178C6?style=flat-square&logo=react&logoColor=61DAFB) ![FinEd](https://img.shields.io/badge/FinEd-34_Virtual_Stocks-059669?style=flat-square) ![Mode](https://img.shields.io/badge/Mode-Guest_%26_Cloud_Sync-D97706?style=flat-square) [![License: MIT](https://img.shields.io/badge/License-MIT-10B981?style=flat-square)](./LICENSE) [![Live Demo](https://img.shields.io/badge/Live_Demo-GitHub_Pages-10B981?style=flat-square&logo=githubpages&logoColor=white)](https://ll7098ll.github.io/stock-school/)
 
-[🌐 라이브 데모](https://ll7098ll.github.io/stock-school/) · [✨ 핵심 기능](#-핵심-기능) · [🏗️ 아키텍처 & 흐름](#️-아키텍처-및-워크플로) · [📖 상세 문서](#-상세-안내-및-가이드)
+[🌐 라이브 데모](https://ll7098ll.github.io/stock-school/) · [✨ 핵심 기능](#-핵심-기능) · [🔄 아키텍처](#-아키텍처-및-워크플로) · [🚀 빠른 시작](#-시작하기) · [📁 프로젝트 구조](#-프로젝트-구조)
 
 </div>
 
@@ -46,7 +46,7 @@
 
 ---
 
-## 🏗️ 아키텍처 및 워크플로
+## 🔄 아키텍처 및 워크플로
 
 <div align="center">
 
@@ -55,8 +55,6 @@
 </div>
 
 ---
-
-## 📖 상세 안내 및 가이드
 
 ## 📋 프로젝트 소개
 
@@ -80,7 +78,7 @@
 
 ---
 
-## ✨ 주요 기능
+## 📈 학습 · 모의투자 세부 기능
 
 ### 🏫 3단계 난이도 시스템
 
@@ -351,7 +349,7 @@ flowchart LR
 
 ---
 
-## 📊 시스템 아키텍처
+## 🧩 데이터 · 엔진 설계 상세
 
 ```mermaid
 graph TB
@@ -479,7 +477,7 @@ git push origin feature/amazing-feature
 
 ## 📬 문의
 
-- 🐙 **GitHub Issues**: [이슈 탭](../../issues)에서 질문이나 제안을 남겨주세요
+- 🐙 **GitHub Issues**: [이슈 탭](https://github.com/ll7098ll/stock-school/issues)에서 질문이나 제안을 남겨주세요
 - 📧 **이메일**: 프로젝트 관련 문의는 이슈를 통해 접수해 주세요
 
 ---

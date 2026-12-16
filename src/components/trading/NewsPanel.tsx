@@ -33,6 +33,7 @@ import {
   evaluateSectorGuesses,
   getActualNewsDirection,
   getScaledImpact,
+  getSectorChoicesForArticle,
   isMixedNews,
 } from '../../lib/priceEngine';
 import {
@@ -42,8 +43,6 @@ import {
 } from '../../lib/newsData';
 import { GLOSSARY_BY_ID, type GlossaryItem } from '../../lib/glossaryData';
 import {
-  ALL_SECTORS,
-  type Level,
   type NewsArticleFormat,
   type NewsCategory,
   type NewsItem,
@@ -127,35 +126,6 @@ const FORMAT_STYLE: Record<NewsArticleFormat, { icon: string; cls: string }> = {
     cls: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25',
   },
 };
-
-function hashString(str: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < str.length; i++) {
-    h ^= str.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
-}
-
-/**
- * 초급은 6개 보기(실제 산업 + 결정적 오답 보기, 가나다순 정렬로 위치 스포일러 차단),
- * 중·고급은 17개 전체 산업군에서 학생이 직접 추론
- */
-function getSectorChoicesForArticle(item: NewsItem, level: Level): SectorId[] {
-  if (level !== 'elementary') {
-    return [...ALL_SECTORS];
-  }
-  const picked = new Set<SectorId>(item.relatedSectors);
-  const seed = hashString(item.id);
-  const pool = ALL_SECTORS.filter((s) => !picked.has(s));
-  let idx = seed % pool.length;
-  const targetCount = Math.max(6, picked.size + 3);
-  while (picked.size < Math.min(targetCount, ALL_SECTORS.length) && pool.length > 0) {
-    picked.add(pool[idx % pool.length]);
-    idx += 5;
-  }
-  return ALL_SECTORS.filter((s) => picked.has(s));
-}
 
 function getCategoryLabel(category: NewsCategory): string {
   switch (category) {

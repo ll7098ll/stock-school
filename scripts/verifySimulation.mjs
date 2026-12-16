@@ -8,6 +8,7 @@ import { ALL_SECTORS } from '../src/lib/types.ts';
 import { INITIAL_STOCKS, STOCK_BY_ID } from '../src/lib/stockData.ts';
 import {
   COMPANY_NEWS_TEMPLATES,
+  materializeScenarioNews,
   PREDEFINED_NEWS,
   SCENARIO_ARCS,
 } from '../src/lib/newsData.ts';
@@ -17,6 +18,7 @@ import {
   evaluateSectorGuesses,
   getActualNewsDirection,
   getScaledImpact,
+  getSectorChoicesForArticle,
   getTickSize,
   roundToTickSize,
   selectDailyNews,
@@ -406,5 +408,52 @@ for (const level of ['elementary', 'middle', 'high']) {
 assert.equal(Number((getScaledImpact(0.08, 'elementary') * 100).toFixed(1)), 5.2);
 assert.equal(Number((getScaledImpact(0.08, 'middle') * 100).toFixed(1)), 4.2);
 assert.equal(Number((getScaledImpact(0.08, 'high') * 100).toFixed(1)), 3.6);
+
+// 초급/중급/고급 산업 보기 생성기 전수 및 경계값 회귀 검증 (pool.length % 5 === 0 무한루프 방지)
+console.log('🔍 산업 추론 보기 생성기(getSectorChoicesForArticle) 전수 · 경계값 검증...');
+const assertValidSectorChoices = (item, level) => {
+  const choices = getSectorChoicesForArticle(item, level);
+  const choicesRepeat = getSectorChoicesForArticle(item, level);
+  assert.deepEqual(choices, choicesRepeat, `결정적 보기 생성 위반: ${item.id} (${level})`);
+  const uniqueChoices = new Set(choices);
+  assert.equal(uniqueChoices.size, choices.length, `중복 보기 포함: ${item.id} (${level})`);
+  for (const sec of item.relatedSectors) {
+    assert.ok(uniqueChoices.has(sec), `정답 산업 누락: ${item.id} (${level}) -> ${sec}`);
+  }
+  const uniqueRelatedCount = new Set(item.relatedSectors).size;
+  const expectedLen =
+    level === 'elementary'
+      ? Math.min(Math.max(6, uniqueRelatedCount + 3), ALL_SECTORS.length)
+      : ALL_SECTORS.length;
+  assert.equal(
+    choices.length,
+    expectedLen,
+    `보기 개수 불일치: ${item.id} (${level}) expected=${expectedLen} actual=${choices.length}`
+  );
+};
+
+for (const news of PREDEFINED_NEWS) {
+  for (const lvl of news.difficulty) {
+    assertValidSectorChoices(news, lvl);
+  }
+}
+for (const arc of SCENARIO_ARCS) {
+  for (const ep of arc.episodes) {
+    for (const lvl of ['elementary', 'middle', 'high']) {
+      const materialized = materializeScenarioNews(arc, ep.step, lvl);
+      assert.ok(materialized, `시나리오 기사 생성 실패: ${arc.id} step=${ep.step} (${lvl})`);
+      assertValidSectorChoices(materialized, lvl);
+    }
+  }
+}
+for (let k = 0; k <= ALL_SECTORS.length; k++) {
+  const synthetic = {
+    id: `synthetic-edge-${k}`,
+    relatedSectors: ALL_SECTORS.slice(0, k),
+  };
+  assertValidSectorChoices(synthetic, 'elementary');
+  assertValidSectorChoices(synthetic, 'middle');
+}
+console.log('   ✅ 전체 일반 뉴스(780)·시나리오(318)·경계값(0~17섹터) 보기 생성 검증 통과');
 
 console.log('\n🎉 모든 법적·문해력·데이터·시뮬레이션 엔진 검증을 100% 통과했습니다!');

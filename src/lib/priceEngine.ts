@@ -1,10 +1,11 @@
-import type {
-  DayStockBreakdown,
-  Level,
-  NewsItem,
-  SectorId,
-  StockDefinition,
-  StockState,
+import {
+  ALL_SECTORS,
+  type DayStockBreakdown,
+  type Level,
+  type NewsItem,
+  type SectorId,
+  type StockDefinition,
+  type StockState,
 } from './types.ts';
 import { INITIAL_STOCKS } from './stockData.ts';
 
@@ -152,6 +153,42 @@ export function evaluateSectorGuesses(
   const missed = item.relatedSectors.filter((s) => !picked.includes(s));
   const hit = matched.length > 0 && (matched.length === actualSet.size || matched.length >= Math.ceil(picked.length / 2));
   return { checked: true, hit, matched, missed };
+}
+
+function hashString(str: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/**
+ * 초급은 6개 이상 보기(실제 산업 + 결정적 오답 보기, 고정 순서로 위치 스포일러 차단),
+ * 중·고급은 17개 전체 산업군에서 학생이 직접 추론
+ */
+export function getSectorChoicesForArticle(item: NewsItem, level: Level): SectorId[] {
+  if (level !== 'elementary') {
+    return [...ALL_SECTORS];
+  }
+  const picked = new Set<SectorId>(item.relatedSectors);
+  const pool = ALL_SECTORS.filter((s) => !picked.has(s));
+  const targetCount = Math.min(Math.max(6, picked.size + 3), ALL_SECTORS.length);
+  const needed = Math.max(0, targetCount - picked.size);
+
+  let state = hashString(item.id);
+  for (let i = 0; i < needed && pool.length > 0; i++) {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    const rand = (t ^ (t >>> 14)) >>> 0;
+    const pickIdx = rand % pool.length;
+    picked.add(pool[pickIdx]);
+    pool.splice(pickIdx, 1);
+  }
+
+  return ALL_SECTORS.filter((s) => picked.has(s));
 }
 
 /**

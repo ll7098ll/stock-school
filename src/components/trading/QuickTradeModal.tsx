@@ -167,7 +167,9 @@ export default function QuickTradeModal({
         toast.success(
           `${stock.name} ${qty}주 추가 매수 완료! (${buyPreview.estimatedAmount.toLocaleString()}원)`
         );
-        setQuantity('1');
+        const remainingMaxBuy =
+          stock.currentPrice > 0 ? Math.floor(buyPreview.remainingCash / stock.currentPrice) : 0;
+        setQuantity(remainingMaxBuy > 0 ? '1' : '0');
         setConfirmPending(false);
       } else {
         toast.error('주문 가능 예수금이 부족합니다.');

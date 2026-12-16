@@ -27,7 +27,7 @@ export default function GlossaryHub() {
   const { level, tutorialStep } = useGameStore();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<'all' | GlossaryCategory>('all');
-  const [selectedTermId, setSelectedTermId] = useState<string | null>(GLOSSARY_TERMS[0]?.id ?? null);
+  const [selectedTermId, setSelectedTermId] = useState<string | null>(null);
   const [learningLevel, setLearningLevel] = useState<'elementary' | 'middle' | 'high'>(level);
   const [prevStoreLevel, setPrevStoreLevel] = useState(level);
   if (level !== prevStoreLevel) {
@@ -75,7 +75,8 @@ export default function GlossaryHub() {
     ...GLOSSARY_CATEGORY_META.map((meta) => ({ id: meta.id, label: meta.label })),
   ];
 
-  const selectedItem = selectedTermId ? (GLOSSARY_BY_ID[selectedTermId] ?? null) : null;
+  const explicitItem = selectedTermId ? GLOSSARY_BY_ID[selectedTermId] : undefined;
+  const selectedItem = explicitItem ?? filteredTerms[0] ?? null;
 
   const handleSelectTerm = (id: string, ensureVisibleInList = false) => {
     if (ensureVisibleInList) {
@@ -152,14 +153,20 @@ export default function GlossaryHub() {
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setSelectedTermId(null);
+            }}
             placeholder="용어, 영문 약어(PER·HBM·SCFI·PF), 키워드, 산업명으로 검색..."
             className="pl-10 pr-9 h-11 rounded-xl bg-[var(--color-hts-panel)] border-[var(--color-hts-border)] text-sm text-foreground placeholder:text-muted-foreground/60 w-full focus-visible:ring-1 focus-visible:ring-[var(--color-accent-gold)]"
           />
           {searchTerm && (
             <button
               type="button"
-              onClick={() => setSearchTerm('')}
+              onClick={() => {
+                setSearchTerm('');
+                setSelectedTermId(null);
+              }}
               aria-label="검색어 지우기"
               className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
             >
@@ -176,7 +183,10 @@ export default function GlossaryHub() {
               <button
                 key={cat.id}
                 type="button"
-                onClick={() => setSelectedCategory(cat.id)}
+                onClick={() => {
+                  setSelectedCategory(cat.id);
+                  setSelectedTermId(null);
+                }}
                 className={cn(
                   'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-black rounded-xl border transition-all cursor-pointer whitespace-nowrap',
                   isActive
@@ -231,7 +241,7 @@ export default function GlossaryHub() {
             ) : (
               <div className="p-3 space-y-2">
                 {filteredTerms.map((item) => {
-                  const isSelected = selectedTermId === item.id;
+                  const isSelected = selectedItem?.id === item.id;
                   return (
                     <button
                       key={item.id}

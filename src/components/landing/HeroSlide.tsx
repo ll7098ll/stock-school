@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { Level } from '../../stores/gameStore';
+import { isFirebaseConfigured } from '../../lib/firebase';
 import { Button } from '../ui/button';
 import {
   Activity,
@@ -45,6 +46,7 @@ export default function HeroSlide({
   onScrollNext,
 }: HeroSlideProps) {
   const [mockPrice, setMockPrice] = useState(BASE_PRICE);
+  const mockPriceRef = useRef(BASE_PRICE);
   const [priceHistory, setPriceHistory] = useState<number[]>([
     80500, 81000, 80800, 81600, 81400, 82000,
   ]);
@@ -53,22 +55,26 @@ export default function HeroSlide({
 
   useEffect(() => {
     let flashTimer: ReturnType<typeof setTimeout> | undefined;
+    const desktopMq = window.matchMedia('(min-width: 1024px)');
     const interval = setInterval(() => {
-      setMockPrice((prev) => {
-        const isUp = Math.random() > 0.47;
-        const changePercent = 0.002 + Math.random() * 0.0075;
-        const delta = Math.round((prev * changePercent) / 100) * 100 || 100;
-        const nextPrice = Math.max(72000, Math.min(94000, isUp ? prev + delta : prev - delta));
+      if (!desktopMq.matches || document.visibilityState === 'hidden') return;
 
-        setPriceHistory((hist) => [...hist.slice(-9), nextPrice]);
-        setFlashType(isUp ? 'up' : 'down');
-        return nextPrice;
-      });
+      const prev = mockPriceRef.current;
+      const isUp = Math.random() > 0.47;
+      const changePercent = 0.002 + Math.random() * 0.0075;
+      const delta = Math.round((prev * changePercent) / 100) * 100 || 100;
+      const nextPrice = Math.max(72000, Math.min(94000, isUp ? prev + delta : prev - delta));
+      mockPriceRef.current = nextPrice;
+
+      setMockPrice(nextPrice);
+      setPriceHistory((hist) => [...hist.slice(-5), nextPrice]);
+      setFlashType(isUp ? 'up' : 'down');
 
       if (Math.random() > 0.62) {
-        setNewsIndex((prev) => (prev + 1) % 3);
+        setNewsIndex((prevIdx) => (prevIdx + 1) % 3);
       }
 
+      if (flashTimer) clearTimeout(flashTimer);
       flashTimer = setTimeout(() => setFlashType('flat'), 550);
     }, 2200);
 
@@ -172,7 +178,7 @@ export default function HeroSlide({
                 isDark ? 'text-slate-400' : 'text-slate-600'
               )}
             >
-              실제 돈이 오가지 않는 34개 가상 기업과 588건의 가상 경제 뉴스 속에서 뉴스 독해력,
+              실제 돈이 오가지 않는 34개 가상 기업과 1,098편의 가상 경제 뉴스 속에서 뉴스 독해력,
               분산투자, 합리적 경제 판단 능력을 자연스럽게 익혀보세요.
             </p>
           </div>
@@ -404,10 +410,16 @@ export default function HeroSlide({
                   'w-full h-10 font-bold text-xs gap-2 transition-colors cursor-pointer rounded-xl flex items-center justify-center',
                   isDark
                     ? 'bg-[#12151F]/80 text-slate-200 border-[#2B334A] hover:bg-[#22283A]'
-                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50',
+                  !isFirebaseConfigured && 'opacity-65'
                 )}
                 onClick={onOpenGoogleConsent}
-                disabled={isLoading}
+                disabled={isLoading || !isFirebaseConfigured}
+                title={
+                  isFirebaseConfigured
+                    ? undefined
+                    : '현재 배포 환경은 게스트 전용입니다 (클라우드 미연동)'
+                }
               >
                 <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" fill="none" aria-hidden="true">
                   <path
@@ -427,7 +439,11 @@ export default function HeroSlide({
                     fill="#EA4335"
                   />
                 </svg>
-                <span>Google 계정으로 클라우드 저장 로그인 (만 14세 이상 또는 보호자 동의)</span>
+                <span>
+                  {isFirebaseConfigured
+                    ? 'Google 계정으로 클라우드 저장 로그인 (만 14세 이상 또는 보호자 동의)'
+                    : 'Google 클라우드 로그인 (현재 환경 미지원 · 게스트 모드 이용)'}
+                </span>
               </Button>
             </div>
           </div>
@@ -549,7 +565,7 @@ export default function HeroSlide({
                       34개사
                     </div>
                     <span className="text-[11px] font-semibold text-slate-400 block mt-1">
-                      17개 산업 · 588건 뉴스
+                      17개 산업 · 1,098편 뉴스
                     </span>
                   </div>
                 </div>

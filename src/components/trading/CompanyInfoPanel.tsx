@@ -120,9 +120,8 @@ export default function CompanyInfoPanel({ stockId }: Props) {
               <div className="font-extrabold text-foreground text-sm mt-1 flex items-center gap-1 flex-wrap">
                 <span
                   className={cn(
-                    'px-2 py-0.5 rounded text-xs font-black',
-                    volInfo.color.split(' ')[0],
-                    volInfo.color.split(' ')[1]
+                    'px-2 py-0.5 rounded border text-xs font-black',
+                    volInfo.color
                   )}
                 >
                   {volInfo.label}

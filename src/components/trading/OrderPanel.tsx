@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   useGameStore,
   countCheckedTodayNews,
@@ -36,6 +36,7 @@ interface Props {
   onGoToNews?: () => void;
   onSelectStock?: (stockId: string) => void;
   orderIntent?: OrderIntent | null;
+  onOrderIntentConsumed?: (nonce: number) => void;
 }
 
 export default function OrderPanel({
@@ -43,6 +44,7 @@ export default function OrderPanel({
   onGoToNews,
   onSelectStock,
   orderIntent,
+  onOrderIntentConsumed,
 }: Props) {
   const {
     stocks,
@@ -115,6 +117,12 @@ export default function OrderPanel({
       }
     }
   }
+
+  useEffect(() => {
+    if (orderIntent && orderIntent.stockId === stockId) {
+      onOrderIntentConsumed?.(orderIntent.nonce);
+    }
+  }, [orderIntent, stockId, onOrderIntentConsumed]);
 
   const holdingList = useMemo(
     () =>
@@ -201,7 +209,9 @@ export default function OrderPanel({
       toast.success(
         `${stock.name} ${qty}주 매수 완료! (${buyPreview.estimatedAmount.toLocaleString()}원)`
       );
-      setQuantity('1');
+      const remainingMaxBuy =
+        stock.currentPrice > 0 ? Math.floor(buyPreview.remainingCash / stock.currentPrice) : 0;
+      setQuantity(remainingMaxBuy > 0 ? '1' : '0');
       setConfirmPending(false);
     } else {
       toast.error('잔액이 부족합니다.');

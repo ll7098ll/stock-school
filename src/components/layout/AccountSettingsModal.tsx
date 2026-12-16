@@ -51,21 +51,33 @@ export default function AccountSettingsModal({
   const [confirmReset, setConfirmReset] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [prevOpen, setPrevOpen] = useState(open);
+
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (!open) {
+      setConfirmReset(false);
+      setConfirmDelete(false);
+    }
+  }
 
   const handleLevelSwitch = (target: Level) => {
-    if (target === level) return;
+    if (isDeleting || target === level) return;
+    setConfirmReset(false);
     setLevel(target);
     const label = target === 'elementary' ? '초급' : target === 'middle' ? '중급' : '고급';
     toast.success(`${label} 교실로 전환되었습니다.`);
   };
 
   const handleReset = () => {
+    if (isDeleting) return;
     resetCurrentLevel();
     setConfirmReset(false);
     toast.success('현재 난이도의 학습 데이터가 DAY 1로 초기화되었습니다.');
   };
 
   const handleDelete = async () => {
+    if (isDeleting) return;
     setIsDeleting(true);
     const result = await deleteAccountAndData();
     setIsDeleting(false);
@@ -82,6 +94,7 @@ export default function AccountSettingsModal({
     <Dialog
       open={open}
       onOpenChange={(next) => {
+        if (!next && isDeleting) return;
         if (!next) {
           setConfirmReset(false);
           setConfirmDelete(false);
@@ -134,9 +147,10 @@ export default function AccountSettingsModal({
                 <button
                   key={l.id}
                   type="button"
+                  disabled={isDeleting}
                   onClick={() => handleLevelSwitch(l.id)}
                   className={cn(
-                    'p-3 rounded-xl border text-left transition-all cursor-pointer',
+                    'p-3 rounded-xl border text-left transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed',
                     level === l.id
                       ? 'border-slate-900 dark:border-white bg-slate-900/5 dark:bg-white/10 shadow-sm'
                       : 'border-[var(--color-hts-border)] hover:bg-black/[0.02] dark:hover:bg-white/[0.03]'
@@ -169,8 +183,9 @@ export default function AccountSettingsModal({
                 <button
                   key={item.id}
                   type="button"
+                  disabled={isDeleting}
                   onClick={() => onOpenLegal(item.id)}
-                  className="px-3.5 py-2.5 rounded-xl border border-[var(--color-hts-border)] text-[13px] font-bold text-foreground/85 hover:bg-[var(--color-hts-hover)] text-left cursor-pointer transition-colors"
+                  className="px-3.5 py-2.5 rounded-xl border border-[var(--color-hts-border)] text-[13px] font-bold text-foreground/85 hover:bg-[var(--color-hts-hover)] text-left cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {item.label}
                 </button>
@@ -186,6 +201,7 @@ export default function AccountSettingsModal({
                 type="button"
                 variant="outline"
                 size="sm"
+                disabled={isDeleting}
                 onClick={() => {
                   setConfirmReset(true);
                   setConfirmDelete(false);
@@ -205,6 +221,7 @@ export default function AccountSettingsModal({
                     type="button"
                     size="sm"
                     variant="outline"
+                    disabled={isDeleting}
                     onClick={() => setConfirmReset(false)}
                     className="h-9 px-3.5 text-xs font-bold rounded-lg cursor-pointer"
                   >
@@ -213,6 +230,7 @@ export default function AccountSettingsModal({
                   <Button
                     type="button"
                     size="sm"
+                    disabled={isDeleting}
                     onClick={handleReset}
                     className="h-9 px-3.5 text-xs font-black rounded-lg bg-amber-600 hover:bg-amber-700 text-white cursor-pointer"
                   >
@@ -228,6 +246,7 @@ export default function AccountSettingsModal({
                 type="button"
                 variant="ghost"
                 size="sm"
+                disabled={isDeleting}
                 onClick={() => {
                   setConfirmDelete(true);
                   setConfirmReset(false);

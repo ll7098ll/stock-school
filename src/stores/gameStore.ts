@@ -521,6 +521,10 @@ export function hydrateLevelSnapshot(
   }
   const raw = rawInput as Record<string, unknown>;
   const level: Level = isValidLevel(raw.level) ? raw.level : safeFallback;
+  const preservedRevision =
+    typeof raw.revision === 'number' && Number.isFinite(raw.revision) && raw.revision >= 0
+      ? Math.floor(raw.revision)
+      : 0;
   let repaired = !isValidLevel(raw.level);
 
   const rawStocks =
@@ -533,7 +537,7 @@ export function hydrateLevelSnapshot(
   if (validKeys.length < Math.floor(INITIAL_STOCKS.length * 0.5)) {
     const hadOldStocks = Object.keys(rawStocks).length > 0;
     return {
-      snapshot: createFreshLevelSnapshot(level),
+      snapshot: createFreshLevelSnapshot(level, preservedRevision),
       migrated: hadOldStocks,
       repaired: true,
     };
@@ -1191,8 +1195,14 @@ let authRequestSeq = 0;
 let pendingTimer: ReturnType<typeof setTimeout> | null = null;
 let writeChain: Promise<void> = Promise.resolve();
 let syncedRevisions: Partial<Record<Level, number>> = {};
-const dirtyLevels = new Set<Level>();
+let dirtySeq = 0;
+const dirtyLevelVersions = new Map<Level, number>();
 let lastSaveErrorToastAt = 0;
+
+function markLevelDirty(level: Level): void {
+  dirtySeq += 1;
+  dirtyLevelVersions.set(level, dirtySeq);
+}
 
 function resetPersistenceCoordinator(): void {
   if (pendingTimer) {
@@ -1200,7 +1210,7 @@ function resetPersistenceCoordinator(): void {
     pendingTimer = null;
   }
   syncedRevisions = {};
-  dirtyLevels.clear();
+  dirtyLevelVersions.clear();
 }
 
 function hydrateDocumentStates(
@@ -1210,6 +1220,7 @@ function hydrateDocumentStates(
   hydratedStates: Partial<Record<Level, LevelGameSnapshot>>;
   migratedAny: boolean;
   repairedAny: boolean;
+  repairedLevels: Level[];
 } {
   const rawStatesObj =
     rawData.gameStates && typeof rawData.gameStates === 'object'
@@ -1236,6 +1247,7 @@ function hydrateDocumentStates(
   }
 
   const hydratedStates: Partial<Record<Level, LevelGameSnapshot>> = {};
+  const repairedLevels: Level[] = [];
   let migratedAny = false;
 
   for (const lvl of VALID_LEVELS) {
@@ -1244,10 +1256,17 @@ function hydrateDocumentStates(
       hydratedStates[lvl] = snapshot;
       if (migrated) migratedAny = true;
       if (repaired) repairedAny = true;
+      if (migrated || repaired) {
+        repairedLevels.push(lvl);
+      }
     }
   }
 
-  return { currentLevel, hydratedStates, migratedAny, repairedAny };
+  if (repairedAny && repairedLevels.length === 0) {
+    repairedLevels.push(currentLevel);
+  }
+
+  return { currentLevel, hydratedStates, migratedAny, repairedAny, repairedLevels };
 }
 
 function notifySaveErrorThrottled(message: string): void {
@@ -1265,7 +1284,7 @@ function executePersistNow(
 ): Promise<void> {
   const task = async () => {
     if (expectedSessionSeq !== authRequestSeq) return;
-    if (dirtyLevels.size === 0) return;
+    if (dirtyLevelVersions.size === 0) return;
     const state = get();
     if (!state.authMode || state.isLoadingState || state.loadStatus !== 'ready') return;
     if (Object.keys(state.stocks || {}).length === 0) return;
@@ -1276,7 +1295,7 @@ function executePersistNow(
       [state.level]: activeSnap,
     };
 
-    const levelsToWrite = new Set<Level>(dirtyLevels);
+    const capturedDirtyVersions = new Map<Level, number>(dirtyLevelVersions);
 
     const compactGameStates: Partial<Record<Level, CompactLevelSave>> = {};
     for (const lvl of VALID_LEVELS) {
@@ -1311,6 +1330,7 @@ function executePersistNow(
 
       const mergedGameStates: Partial<Record<Level, CompactLevelSave>> = {};
       const nextRevs: Partial<Record<Level, number>> = { ...syncedRevisions };
+      const remoteHydratedCompacts: Partial<Record<Level, CompactLevelSave>> = {};
       let conflictedWithRemote = false;
 
       for (const lvl of VALID_LEVELS) {
@@ -1322,7 +1342,7 @@ function executePersistNow(
             : 0;
         const baseRev = syncedRevisions[lvl] ?? 0;
 
-        if (levelsToWrite.has(lvl) && localCompact) {
+        if (capturedDirtyVersions.has(lvl) && localCompact) {
           if (storedCompact && storedRev > baseRev) {
             conflictedWithRemote = true;
             break;
@@ -1333,6 +1353,9 @@ function executePersistNow(
         } else if (storedCompact && storedRev >= baseRev) {
           mergedGameStates[lvl] = storedCompact;
           nextRevs[lvl] = storedRev;
+          if (!localCompact || storedRev > baseRev) {
+            remoteHydratedCompacts[lvl] = storedCompact;
+          }
         } else if (localCompact) {
           mergedGameStates[lvl] = { ...localCompact, revision: baseRev };
         }
@@ -1340,7 +1363,7 @@ function executePersistNow(
 
       if (conflictedWithRemote && existingRaw) {
         // 다른 탭이 더 최신 데이터를 저장함 -> 덮어쓰지 않고 최신 상태를 동기화
-        dirtyLevels.clear();
+        dirtyLevelVersions.clear();
         get().syncGuestFromStorage();
         toast.info('다른 탭에서 저장된 최신 학습 기록을 자동으로 불러왔습니다.');
         return;
@@ -1362,23 +1385,40 @@ function executePersistNow(
         return;
       }
 
-      syncedRevisions = nextRevs;
-      for (const lvl of levelsToWrite) dirtyLevels.delete(lvl);
-
-      const updatedStoreGameStates: Partial<Record<Level, LevelGameSnapshot>> = {
-        ...get().gameStates,
-      };
-      for (const lvl of VALID_LEVELS) {
-        if (updatedStoreGameStates[lvl] && typeof nextRevs[lvl] === 'number') {
-          updatedStoreGameStates[lvl] = {
-            ...updatedStoreGameStates[lvl]!,
-            revision: nextRevs[lvl],
-          };
+      for (const [lvl, ver] of capturedDirtyVersions.entries()) {
+        if (dirtyLevelVersions.get(lvl) === ver) {
+          dirtyLevelVersions.delete(lvl);
         }
       }
 
+      const latestState = get();
+      const updatedStoreGameStates: Partial<Record<Level, LevelGameSnapshot>> = {
+        ...latestState.gameStates,
+      };
+      const appliedRevs: Partial<Record<Level, number>> = { ...syncedRevisions };
+      for (const lvl of VALID_LEVELS) {
+        const remoteCompact = remoteHydratedCompacts[lvl];
+        if (remoteCompact) {
+          if (!dirtyLevelVersions.has(lvl) && lvl !== latestState.level) {
+            const hydrated = hydrateLevelSnapshot(remoteCompact, lvl).snapshot;
+            const rev = nextRevs[lvl] ?? hydrated.revision ?? 0;
+            updatedStoreGameStates[lvl] = { ...hydrated, revision: rev };
+            appliedRevs[lvl] = rev;
+          }
+        } else if (capturedDirtyVersions.has(lvl) && typeof nextRevs[lvl] === 'number') {
+          appliedRevs[lvl] = nextRevs[lvl];
+          if (updatedStoreGameStates[lvl]) {
+            updatedStoreGameStates[lvl] = {
+              ...updatedStoreGameStates[lvl]!,
+              revision: nextRevs[lvl],
+            };
+          }
+        }
+      }
+      syncedRevisions = appliedRevs;
+
       set({
-        revision: nextRevs[state.level] ?? state.revision,
+        revision: appliedRevs[latestState.level] ?? latestState.revision,
         gameStates: updatedStoreGameStates,
         saveError: null,
         lastSavedAt: nowIso,
@@ -1397,7 +1437,11 @@ function executePersistNow(
       const userDocRef = doc(firestoreDb, 'users', state.uid);
       try {
         type TxResult =
-          | { status: 'saved'; nextRevs: Partial<Record<Level, number>> }
+          | {
+              status: 'saved';
+              nextRevs: Partial<Record<Level, number>>;
+              remoteHydratedCompacts: Partial<Record<Level, CompactLevelSave>>;
+            }
           | { status: 'conflict'; serverData: Record<string, unknown> };
 
         const txResult: TxResult = await runTransaction(firestoreDb, async (tx) => {
@@ -1412,6 +1456,7 @@ function executePersistNow(
 
           const mergedGameStates: Partial<Record<Level, CompactLevelSave>> = {};
           const nextRevs: Partial<Record<Level, number>> = { ...syncedRevisions };
+          const remoteHydratedCompacts: Partial<Record<Level, CompactLevelSave>> = {};
 
           for (const lvl of VALID_LEVELS) {
             const localCompact = compactGameStates[lvl];
@@ -1423,7 +1468,7 @@ function executePersistNow(
                 : 0;
             const baseRev = syncedRevisions[lvl] ?? 0;
 
-            if (levelsToWrite.has(lvl) && localCompact) {
+            if (capturedDirtyVersions.has(lvl) && localCompact) {
               if (remoteCompact && remoteRev > baseRev) {
                 return { status: 'conflict', serverData: serverData! };
               }
@@ -1433,13 +1478,16 @@ function executePersistNow(
             } else if (remoteCompact && remoteRev >= baseRev) {
               mergedGameStates[lvl] = remoteCompact;
               nextRevs[lvl] = remoteRev;
+              if (!localCompact || remoteRev > baseRev) {
+                remoteHydratedCompacts[lvl] = remoteCompact;
+              }
             } else if (localCompact) {
               mergedGameStates[lvl] = { ...localCompact, revision: baseRev };
             }
           }
 
           if (Object.keys(mergedGameStates).length === 0) {
-            return { status: 'saved', nextRevs };
+            return { status: 'saved', nextRevs, remoteHydratedCompacts };
           }
 
           const payload: PersistedUserData = stripUndefinedDeep({
@@ -1451,14 +1499,15 @@ function executePersistNow(
           });
 
           tx.set(userDocRef, payload);
-          return { status: 'saved', nextRevs };
+          return { status: 'saved', nextRevs, remoteHydratedCompacts };
         });
 
         if (expectedSessionSeq !== authRequestSeq) return;
 
         if (txResult.status === 'conflict') {
           const { currentLevel, hydratedStates } = hydrateDocumentStates(txResult.serverData);
-          const targetLvl = hydratedStates[state.level] ? state.level : currentLevel;
+          const latestLevel = get().level;
+          const targetLvl = hydratedStates[latestLevel] ? latestLevel : currentLevel;
           const activeRemote = hydratedStates[targetLvl] ?? createFreshLevelSnapshot(targetLvl);
           hydratedStates[targetLvl] = activeRemote;
 
@@ -1469,10 +1518,11 @@ function executePersistNow(
             }
           }
           syncedRevisions = refreshedRevs;
-          dirtyLevels.clear();
+          dirtyLevelVersions.clear();
 
           set({
             ...snapshotToStoreFields(activeRemote),
+            showRecapModal: false,
             gameStates: hydratedStates,
             isSaving: false,
             saveError: null,
@@ -1485,21 +1535,38 @@ function executePersistNow(
           return;
         }
 
-        syncedRevisions = txResult.nextRevs;
-        for (const lvl of levelsToWrite) dirtyLevels.delete(lvl);
-
-        const currentStoreStates = { ...get().gameStates };
-        for (const lvl of VALID_LEVELS) {
-          if (currentStoreStates[lvl] && typeof txResult.nextRevs[lvl] === 'number') {
-            currentStoreStates[lvl] = {
-              ...currentStoreStates[lvl]!,
-              revision: txResult.nextRevs[lvl],
-            };
+        for (const [lvl, ver] of capturedDirtyVersions.entries()) {
+          if (dirtyLevelVersions.get(lvl) === ver) {
+            dirtyLevelVersions.delete(lvl);
           }
         }
 
+        const latestState = get();
+        const currentStoreStates = { ...latestState.gameStates };
+        const appliedRevs: Partial<Record<Level, number>> = { ...syncedRevisions };
+        for (const lvl of VALID_LEVELS) {
+          const remoteCompact = txResult.remoteHydratedCompacts[lvl];
+          if (remoteCompact) {
+            if (!dirtyLevelVersions.has(lvl) && lvl !== latestState.level) {
+              const hydrated = hydrateLevelSnapshot(remoteCompact, lvl).snapshot;
+              const rev = txResult.nextRevs[lvl] ?? hydrated.revision ?? 0;
+              currentStoreStates[lvl] = { ...hydrated, revision: rev };
+              appliedRevs[lvl] = rev;
+            }
+          } else if (capturedDirtyVersions.has(lvl) && typeof txResult.nextRevs[lvl] === 'number') {
+            appliedRevs[lvl] = txResult.nextRevs[lvl];
+            if (currentStoreStates[lvl]) {
+              currentStoreStates[lvl] = {
+                ...currentStoreStates[lvl]!,
+                revision: txResult.nextRevs[lvl],
+              };
+            }
+          }
+        }
+        syncedRevisions = appliedRevs;
+
         set({
-          revision: txResult.nextRevs[state.level] ?? get().revision,
+          revision: appliedRevs[latestState.level] ?? latestState.revision,
           gameStates: currentStoreStates,
           isSaving: false,
           saveError: null,
@@ -1528,12 +1595,18 @@ function executePersistNow(
 function schedulePersist(
   set: (partial: Partial<GameState>) => void,
   get: () => GameState,
-  options: { immediate?: boolean; level?: Level } = {}
+  options: { immediate?: boolean; level?: Level; levels?: Level[] } = {}
 ): void {
   const state = get();
   if (!state.authMode || state.isLoadingState || state.loadStatus !== 'ready') return;
 
-  dirtyLevels.add(options.level ?? state.level);
+  const targetLevels =
+    options.levels && options.levels.length > 0
+      ? options.levels
+      : [options.level ?? state.level];
+  for (const lvl of targetLevels) {
+    markLevelDirty(lvl);
+  }
   const seq = authRequestSeq;
 
   if (state.authMode === 'guest' || options.immediate) {
@@ -1562,7 +1635,7 @@ export async function flushPendingPersist(): Promise<void> {
     return;
   }
   await writeChain;
-  if (dirtyLevels.size > 0) {
+  if (dirtyLevelVersions.size > 0) {
     await executePersistNow(useGameStore.setState, useGameStore.getState, authRequestSeq);
   }
 }
@@ -1664,6 +1737,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 
     let loadedStates: Partial<Record<Level, LevelGameSnapshot>> = {};
     let migratedAny = false;
+    let repairedLevels: Level[] = [];
 
     if (resetExisting) {
       safeLocalStorage.removeItem(GUEST_STORAGE_KEY);
@@ -1675,6 +1749,7 @@ export const useGameStore = create<GameState>((set, get) => ({
           const hydrated = hydrateDocumentStates(parsed);
           loadedStates = hydrated.hydratedStates;
           migratedAny = hydrated.migratedAny;
+          repairedLevels = hydrated.repairedLevels;
         } catch {
           // 손상된 원본을 백업 후 안전 초기화 (L-2)
           safeLocalStorage.setItem(GUEST_CORRUPT_BACKUP_KEY, savedRaw);
@@ -1708,7 +1783,8 @@ export const useGameStore = create<GameState>((set, get) => ({
       wasLegacyMigrated: migratedAny,
     });
 
-    schedulePersist(set, get, { immediate: true, level: safeLevel });
+    const dirtyTargets = Array.from(new Set<Level>([safeLevel, ...repairedLevels]));
+    schedulePersist(set, get, { immediate: true, levels: dirtyTargets });
   },
 
   restoreGuestSession: () => {
@@ -1723,7 +1799,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       authRequestSeq += 1;
       resetPersistenceCoordinator();
 
-      const { currentLevel, hydratedStates, migratedAny, repairedAny } =
+      const { currentLevel, hydratedStates, migratedAny, repairedAny, repairedLevels } =
         hydrateDocumentStates(parsed);
       const hadTarget = Boolean(hydratedStates[currentLevel]);
       const activeSnap = hydratedStates[currentLevel] ?? createFreshLevelSnapshot(currentLevel);
@@ -1754,7 +1830,13 @@ export const useGameStore = create<GameState>((set, get) => ({
 
       // 마이그레이션·복구·누락 레벨 생성 시 즉시 재저장하여 새로고침 시 재롤링 방지 (L-5)
       if (migratedAny || repairedAny || !hadTarget) {
-        schedulePersist(set, get, { immediate: true, level: currentLevel });
+        const dirtyTargets = Array.from(
+          new Set<Level>([...repairedLevels, ...(!hadTarget ? [currentLevel] : [])])
+        );
+        schedulePersist(set, get, {
+          immediate: true,
+          levels: dirtyTargets.length > 0 ? dirtyTargets : [currentLevel],
+        });
       }
       return true;
     } catch {
@@ -1804,7 +1886,7 @@ export const useGameStore = create<GameState>((set, get) => ({
         }
       }
       syncedRevisions = nextRevs;
-      dirtyLevels.clear();
+      dirtyLevelVersions.clear();
 
       set({
         displayName: sanitizeDisplayName(
@@ -1906,7 +1988,7 @@ export const useGameStore = create<GameState>((set, get) => ({
         // 기존 사용자는 로그인 화면 구경용 pending_level에 의해 덮어써지지 않음 (L-4)
         consumePendingGoogleLevel();
 
-        const { currentLevel, hydratedStates, migratedAny, repairedAny } =
+        const { currentLevel, hydratedStates, migratedAny, repairedAny, repairedLevels } =
           hydrateDocumentStates(data);
 
         const hadCurrent = Boolean(hydratedStates[currentLevel]);
@@ -1931,7 +2013,13 @@ export const useGameStore = create<GameState>((set, get) => ({
         });
 
         if (migratedAny || repairedAny || !hadCurrent) {
-          schedulePersist(set, get, { immediate: true, level: currentLevel });
+          const dirtyTargets = Array.from(
+            new Set<Level>([...repairedLevels, ...(!hadCurrent ? [currentLevel] : [])])
+          );
+          schedulePersist(set, get, {
+            immediate: true,
+            levels: dirtyTargets.length > 0 ? dirtyTargets : [currentLevel],
+          });
         }
       } else {
         // Firestore에 문서가 명확히 존재하지 않는 신규 사용자만 초기화 (F-3, L-4)
@@ -1976,7 +2064,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   retryPendingSave: async () => {
     const state = get();
     if (!state.authMode || state.loadStatus !== 'ready') return;
-    dirtyLevels.add(state.level);
+    markLevelDirty(state.level);
     await flushPendingPersist();
   },
 
@@ -2076,7 +2164,7 @@ export const useGameStore = create<GameState>((set, get) => ({
         state.usedNewsIds,
         state.currentNews,
         3,
-        [firstEpisode]
+        [firstEpisode, ...nonScenarioNews]
       );
       updatedCurrentNews = picked.selected;
       nextUsedIds = picked.nextUsedNewsIds;
@@ -2196,16 +2284,10 @@ export const useGameStore = create<GameState>((set, get) => ({
         if (!db || !auth) {
           return { ok: false, message: 'Firebase 설정이 누락되어 계정을 삭제할 수 없습니다.' };
         }
-        // 진행 중인 자동 저장 중단
-        if (pendingTimer) {
-          clearTimeout(pendingTimer);
-          pendingTimer = null;
-        }
-        dirtyLevels.clear();
 
         const currentUser = auth.currentUser;
         if (currentUser) {
-          // 최근 로그인 시간이 오래된 경우 데이터 삭제 전에 선재인증 (F-7 반파 상태 방지)
+          // 최근 로그인 시간이 오래된 경우 데이터 삭제·큐 중단 전에 선재인증 (취소 시 미저장 데이터 보존)
           const lastSignInTime = currentUser.metadata?.lastSignInTime
             ? Date.parse(currentUser.metadata.lastSignInTime)
             : 0;
@@ -2214,13 +2296,45 @@ export const useGameStore = create<GameState>((set, get) => ({
           }
         }
 
-        // 만일의 deleteUser 실패 시 복구할 수 있도록 삭제 전 백업 스냅샷 보관
+        // 진행 중인 자동 저장·트랜잭션이 deleteDoc 이후 문서를 재생성하지 않도록 대기 및 차단
+        if (pendingTimer) {
+          clearTimeout(pendingTimer);
+          pendingTimer = null;
+        }
+        authRequestSeq += 1;
+        await writeChain.catch(() => undefined);
+        dirtyLevelVersions.clear();
+
+        // 만일의 deleteUser 실패 시 firestore.rules v2 스키마로 안전 복구할 백업 스냅샷 보관
         const userDocRef = doc(db, 'users', uid);
-        let backupDocData: Record<string, unknown> | null = null;
+        let backupPayload: PersistedUserData | null = null;
         try {
           const existingSnap = await getDoc(userDocRef);
           if (existingSnap.exists()) {
-            backupDocData = existingSnap.data() as Record<string, unknown>;
+            const rawDoc = existingSnap.data() as Record<string, unknown>;
+            const { currentLevel, hydratedStates } = hydrateDocumentStates(rawDoc);
+            const compactStates: Partial<Record<Level, CompactLevelSave>> = {};
+            for (const lvl of VALID_LEVELS) {
+              const snap = hydratedStates[lvl];
+              if (snap && Object.keys(snap.stocks || {}).length > 0) {
+                compactStates[lvl] = serializeLevelSnapshot(snap);
+              }
+            }
+            if (Object.keys(compactStates).length > 0) {
+              backupPayload = stripUndefinedDeep({
+                schemaVersion: 2,
+                displayName: sanitizeDisplayName(
+                  typeof rawDoc.displayName === 'string' ? rawDoc.displayName : get().displayName,
+                  '학습자'
+                ),
+                currentLevel,
+                gameStates: compactStates,
+                updatedAt:
+                  typeof rawDoc.updatedAt === 'string' && rawDoc.updatedAt.length > 0
+                    ? rawDoc.updatedAt
+                    : new Date().toISOString(),
+              });
+            }
           }
         } catch {
           // ignore backup read failure
@@ -2240,14 +2354,14 @@ export const useGameStore = create<GameState>((set, get) => ({
                 await reauthenticateWithPopup(currentUser, new GoogleAuthProvider());
                 await deleteUser(currentUser);
               } catch (reauthErr) {
-                if (backupDocData) {
-                  await setDoc(userDocRef, backupDocData).catch(() => undefined);
+                if (backupPayload) {
+                  await setDoc(userDocRef, backupPayload).catch(() => undefined);
                 }
                 throw reauthErr;
               }
             } else {
-              if (backupDocData) {
-                await setDoc(userDocRef, backupDocData).catch(() => undefined);
+              if (backupPayload) {
+                await setDoc(userDocRef, backupPayload).catch(() => undefined);
               }
               throw err;
             }

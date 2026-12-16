@@ -126,9 +126,10 @@ export default function PortfolioPanel({
 
   // Chart data for Asset Allocation
   const assetAllocationData = useMemo(() => {
-    const data = [
-      { name: '예수금 (현금)', value: cash, color: isDark ? '#475569' : '#CBD5E1' },
-    ];
+    const data: { name: string; value: number; color: string }[] = [];
+    if (cash > 0 || holdingList.length === 0) {
+      data.push({ name: '예수금 (현금)', value: cash, color: isDark ? '#475569' : '#CBD5E1' });
+    }
 
     const sectorValues: Record<string, number> = {};
     holdingList.forEach((item) => {
@@ -778,9 +779,13 @@ export default function PortfolioPanel({
                         contentStyle={{
                           background: isDark ? '#0D1322' : '#FFFFFF',
                           borderColor: 'var(--color-hts-border)',
+                          color: isDark ? '#F1F5F9' : '#0F172A',
                           borderRadius: '12px',
                           fontSize: '12px',
                           fontWeight: 'bold',
+                        }}
+                        itemStyle={{
+                          color: isDark ? '#F1F5F9' : '#0F172A',
                         }}
                         formatter={(value: unknown) => [
                           `${Number(value).toLocaleString()}원`,

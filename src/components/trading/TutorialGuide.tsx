@@ -18,7 +18,6 @@ import { TUTORIAL_COMPLETED_KEY, useGameStore } from '../../stores/gameStore';
 import { safeLocalStorage } from '../../lib/safeStorage';
 
 interface TutorialGuideProps {
-  activeWorkspace: 'trading' | 'portfolio' | 'news' | 'glossary';
   setActiveWorkspace: (workspace: 'trading' | 'portfolio' | 'news' | 'glossary') => void;
   onClose: () => void;
 }
@@ -107,7 +106,6 @@ const TUTORIAL_STEPS: Step[] = [
 ];
 
 export default function TutorialGuide({
-  activeWorkspace,
   setActiveWorkspace,
   onClose,
 }: TutorialGuideProps) {
@@ -121,10 +119,10 @@ export default function TutorialGuide({
 
   useEffect(() => {
     const step = TUTORIAL_STEPS[currentStep];
-    if (step && activeWorkspace !== step.workspace) {
+    if (step) {
       setActiveWorkspace(step.workspace);
     }
-  }, [currentStep, activeWorkspace, setActiveWorkspace]);
+  }, [currentStep, setActiveWorkspace]);
 
   const handleNext = () => {
     if (currentStep < TUTORIAL_STEPS.length - 1) {

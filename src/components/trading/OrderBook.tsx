@@ -24,13 +24,15 @@ export default function OrderBook({ stockId }: OrderBookProps) {
       return { price, volume, type: 'ask' as const };
     });
 
-    // Bid levels (below current price, sorted descending)
-    const bids = Array.from({ length: 5 }, (_, i) => {
+    // Bid levels (below current price, sorted descending, stopping at 100원 floor without duplicates)
+    const bids: { price: number; volume: number; type: 'bid' }[] = [];
+    for (let i = 0; i < 5; i++) {
       const step = i + 1;
-      const price = Math.max(100, current - step * tick);
+      const price = current - step * tick;
+      if (price < 100) break;
       const volume = Math.floor((Math.cos(price * 0.01) + 1.5) * 420) + 140;
-      return { price, volume, type: 'bid' as const };
-    });
+      bids.push({ price, volume, type: 'bid' as const });
+    }
 
     return { asks, bids, tick };
   }, [stock]);

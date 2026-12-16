@@ -34,37 +34,43 @@ export function useSlideNavigation({ slideCount, disabled = false }: UseSlideNav
     const root = containerRef.current;
     if (!root) return;
 
+    const visibleHeights = new Map<number, number>();
+
     const observer = new IntersectionObserver(
       (entries) => {
-        let bestIndex = -1;
-        let bestRatio = 0;
-
         for (const entry of entries) {
           const idx = Number((entry.target as HTMLElement).dataset.slideIndex);
           if (Number.isNaN(idx)) continue;
 
-          if (entry.isIntersecting && entry.intersectionRatio > 0.15) {
+          if (entry.isIntersecting) {
+            visibleHeights.set(idx, entry.intersectionRect.height);
             setVisitedSlides((prev) => {
               if (prev.has(idx)) return prev;
               const next = new Set(prev);
               next.add(idx);
               return next;
             });
+          } else {
+            visibleHeights.set(idx, 0);
           }
+        }
 
-          if (entry.isIntersecting && entry.intersectionRatio >= bestRatio) {
-            bestRatio = entry.intersectionRatio;
+        let bestIndex = -1;
+        let bestVisibleHeight = 0;
+        for (const [idx, height] of visibleHeights.entries()) {
+          if (height > bestVisibleHeight) {
+            bestVisibleHeight = height;
             bestIndex = idx;
           }
         }
 
-        if (bestIndex !== -1 && bestRatio >= 0.4) {
+        if (bestIndex !== -1 && bestVisibleHeight > 0) {
           setActiveSlide(bestIndex);
         }
       },
       {
         root,
-        threshold: [0.15, 0.4, 0.65],
+        threshold: [0, 0.05, 0.15, 0.35, 0.6, 0.85],
       }
     );
 
@@ -75,7 +81,7 @@ export function useSlideNavigation({ slideCount, disabled = false }: UseSlideNav
     return () => observer.disconnect();
   }, [slideCount]);
 
-  // Keyboard navigation (ArrowUp/Down, PageUp/Down) when not typing or in modal
+  // Keyboard navigation (ArrowUp/Down, PageUp/Down) when not typing, in modal, or scrolling inside tall slides
   useEffect(() => {
     if (disabled) return;
 
@@ -88,6 +94,16 @@ export function useSlideNavigation({ slideCount, disabled = false }: UseSlideNav
           active.tagName === 'SELECT' ||
           active.isContentEditable)
       ) {
+        return;
+      }
+
+      if (!window.matchMedia('(min-width: 1024px)').matches) {
+        return;
+      }
+
+      const container = containerRef.current;
+      const currentSlideEl = slideRefs.current[activeSlide];
+      if (container && currentSlideEl && currentSlideEl.scrollHeight > container.clientHeight + 24) {
         return;
       }
 

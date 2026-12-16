@@ -20,10 +20,12 @@ import {
   getScaledImpact,
   getSectorChoicesForArticle,
   getTickSize,
+  hasOppositeSectorConflict,
   roundToTickSize,
   selectDailyNews,
   simulateNextDay,
 } from '../src/lib/priceEngine.ts';
+import { decodeNumberArray } from '../src/lib/persistenceUtils.ts';
 
 console.log('🔍 1. 종목 데이터 정합성 검증...');
 assert.equal(INITIAL_STOCKS.length, 34, '총 종목 수는 34개여야 합니다.');
@@ -455,5 +457,21 @@ for (let k = 0; k <= ALL_SECTORS.length; k++) {
   assertValidSectorChoices(synthetic, 'middle');
 }
 console.log('   ✅ 전체 일반 뉴스(780)·시나리오(318)·경계값(0~17섹터) 보기 생성 검증 통과');
+
+// 섹터 vs 종목 오버라이드 상충 감지 및 CSV 빈 토큰 방어 회귀 검증
+assert.equal(
+  hasOppositeSectorConflict(
+    { sectorImpact: { '기술(Tech)': 0.08 } },
+    { sectorImpact: { '기술(Tech)': 0.01 }, stockImpactOverrides: { 'nuri-elec': -0.04 } }
+  ),
+  true,
+  '섹터 호재와 동일 섹터 내 종목 악재 오버라이드 간 상충을 감지해야 합니다.'
+);
+assert.deepEqual(
+  decodeNumberArray('100,, 200, ,300,'),
+  [100, 200, 300],
+  'decodeNumberArray는 빈 CSV 토큰을 0으로 변환하지 않아야 합니다.'
+);
+console.log('   ✅ 교차 섹터/오버라이드 충돌 감지 및 CSV 빈 토큰 방어 검증 통과');
 
 console.log('\n🎉 모든 법적·문해력·데이터·시뮬레이션 엔진 검증을 100% 통과했습니다!');

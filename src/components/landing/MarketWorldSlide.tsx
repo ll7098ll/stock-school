@@ -235,7 +235,9 @@ export default function MarketWorldSlide({ isDark, isVisible }: MarketWorldSlide
                       ? isDark
                         ? 'bg-white text-slate-950'
                         : 'bg-slate-900 text-white'
-                      : 'text-slate-400 hover:text-slate-200 dark:hover:text-white'
+                      : isDark
+                        ? 'text-slate-400 hover:text-white'
+                        : 'text-slate-500 hover:text-slate-900'
                   )}
                 >
                   {i === 0 ? '환율 급등 예시' : 'AI 투자 확대 예시'}

@@ -56,7 +56,9 @@ export function decodeNumberArray(raw: unknown): number[] {
   if (typeof raw === 'string' && raw.trim().length > 0) {
     const out: number[] = [];
     for (const part of raw.split(',')) {
-      const n = Number(part);
+      const trimmed = part.trim();
+      if (trimmed.length === 0) continue;
+      const n = Number(trimmed);
       if (Number.isFinite(n)) out.push(n);
     }
     return out;

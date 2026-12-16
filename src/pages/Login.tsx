@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import {
   clearPendingGoogleLevel,
   getSavedGuestSummary,
+  GUEST_STORAGE_KEY,
   setPendingGoogleLevel,
   useGameStore,
   type Level,
   type SavedGuestSummary,
 } from '../stores/gameStore';
-import { auth } from '../lib/firebase';
+import { auth, isFirebaseConfigured } from '../lib/firebase';
+import { safeLocalStorage } from '../lib/safeStorage';
 import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import { toast } from 'sonner';
 import { cn } from '../lib/utils';
@@ -43,7 +45,9 @@ export default function Login() {
   const [level, setLevel] = useState<Level>('elementary');
   const [nickname, setNickname] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [savedGuest] = useState<SavedGuestSummary | null>(() => getSavedGuestSummary());
+  const [savedGuest, setSavedGuest] = useState<SavedGuestSummary | null>(() =>
+    getSavedGuestSummary()
+  );
   const [guestConflictOpen, setGuestConflictOpen] = useState(false);
   const [isKakaoTalk] = useState(
     () => typeof navigator !== 'undefined' && /kakaotalk/i.test(navigator.userAgent)
@@ -69,6 +73,17 @@ export default function Login() {
     }
   }, [isKakaoTalk]);
 
+  // Keep savedGuest fresh across tabs
+  useEffect(() => {
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === GUEST_STORAGE_KEY || event.key === null) {
+        setSavedGuest(getSavedGuestSummary());
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
+
   const handleSelectLevel = (nextLevel: Level) => {
     setLevel(nextLevel);
   };
@@ -78,10 +93,21 @@ export default function Login() {
     setLegalOpen(true);
   };
 
-  const launchGuestSession = (resetExisting: boolean) => {
+  const handleOpenGoogleConsent = () => {
+    if (!isFirebaseConfigured || !auth) {
+      toast.info(
+        '현재 배포 환경에서는 Google 클라우드 로그인이 설정되어 있지 않습니다. 위의 ‘개인정보 없이 바로 시작’을 이용해 주세요.'
+      );
+      return;
+    }
+    setConsentOpen(true);
+  };
+
+  const launchGuestSession = (resetExisting: boolean, latestGuest?: SavedGuestSummary | null) => {
+    const currentGuest = latestGuest !== undefined ? latestGuest : getSavedGuestSummary();
     const resolvedName =
-      !resetExisting && !nickname.trim() && savedGuest
-        ? savedGuest.displayName
+      !resetExisting && currentGuest
+        ? currentGuest.displayName
         : nickname;
     enterGuestMode(resolvedName, level, { resetExisting });
     setGuestConflictOpen(false);
@@ -94,17 +120,19 @@ export default function Login() {
 
   const handleGuestStart = () => {
     // 공용 PC에서 기존 게스트 기록과 다른 닉네임이 입력되었거나 기존 진행 기록이 있는 경우 선택 확인 (L-2)
-    if (savedGuest) {
+    const latestGuest = getSavedGuestSummary();
+    setSavedGuest(latestGuest);
+    if (latestGuest) {
       const enteredName = nickname.trim();
       const isDifferentName =
-        enteredName.length > 0 && enteredName !== savedGuest.displayName;
-      const hasProgress = Object.values(savedGuest.levelDays).some((d) => (d ?? 1) > 1);
+        enteredName.length > 0 && enteredName !== latestGuest.displayName;
+      const hasProgress = Object.values(latestGuest.levelDays).some((d) => (d ?? 1) > 1);
       if (isDifferentName || hasProgress) {
         setGuestConflictOpen(true);
         return;
       }
     }
-    launchGuestSession(false);
+    launchGuestSession(false, latestGuest);
   };
 
   const handleStartWithSelectedLevel = () => {
@@ -114,9 +142,10 @@ export default function Login() {
     }, 520);
   };
 
-  const executeGoogleLogin = async () => {
+  const executeGoogleLogin = async (ageStatus: 'over14' | 'under14_consented') => {
     if (!auth) {
       toast.error('클라우드 로그인 설정이 완료되지 않았습니다. 게스트 모드로 이용해 주세요.');
+      setConsentOpen(false);
       return;
     }
     setIsLoading(true);
@@ -125,12 +154,27 @@ export default function Login() {
       setPendingGoogleLevel(level);
       const provider = new GoogleAuthProvider();
       await signInWithPopup(auth, provider);
+      safeLocalStorage.setItem(
+        'stockschool_consent_v1',
+        JSON.stringify({
+          ageStatus,
+          agreedAt: new Date().toISOString(),
+        })
+      );
       setConsentOpen(false);
-      toast.success('스탁스쿨 클라우드 교실에 입장했습니다! 🎉');
+      toast.success('Google 인증 완료! 클라우드 교실을 불러옵니다.');
     } catch (error: unknown) {
       clearPendingGoogleLevel();
-      const msg = error instanceof Error ? error.message : '다시 시도해 주세요.';
-      toast.error('로그인 실패: ' + msg);
+      const authErr = error as { code?: string; message?: string };
+      if (
+        authErr?.code === 'auth/popup-closed-by-user' ||
+        authErr?.code === 'auth/cancelled-popup-request'
+      ) {
+        toast.info('Google 로그인이 취소되었습니다.');
+      } else {
+        const msg = error instanceof Error ? error.message : '다시 시도해 주세요.';
+        toast.error('로그인 실패: ' + msg);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -178,7 +222,7 @@ export default function Login() {
             onSelectLevel={handleSelectLevel}
             onChangeNickname={setNickname}
             onGuestStart={handleGuestStart}
-            onOpenGoogleConsent={() => setConsentOpen(true)}
+            onOpenGoogleConsent={handleOpenGoogleConsent}
             onScrollNext={() => scrollToSlide(1)}
           />
         </section>
@@ -263,7 +307,7 @@ export default function Login() {
             nickname={nickname}
             onChangeNickname={setNickname}
             onGuestStart={handleGuestStart}
-            onOpenGoogleConsent={() => setConsentOpen(true)}
+            onOpenGoogleConsent={handleOpenGoogleConsent}
             onBackToTop={() => scrollToSlide(0)}
             onOpenLegal={openLegal}
           />

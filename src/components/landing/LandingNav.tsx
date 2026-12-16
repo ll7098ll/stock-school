@@ -119,6 +119,8 @@ export default function LandingNav({
             <button
               type="button"
               onClick={() => onSelectSlide(0)}
+              tabIndex={isScrolled ? 0 : -1}
+              aria-hidden={!isScrolled}
               className={cn(
                 'h-9 px-3.5 rounded-xl text-xs font-extrabold transition-all duration-300 cursor-pointer flex items-center gap-1',
                 isScrolled

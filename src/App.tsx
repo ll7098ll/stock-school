@@ -120,8 +120,8 @@ function App() {
       {!authMode ? (
         <Login />
       ) : isCloudLoading ? (
-        <div className="min-h-dvh w-full flex flex-col items-center justify-center bg-[var(--color-hts-bg)] text-foreground p-6">
-          <div className="max-w-sm w-full rounded-2xl border border-[var(--color-hts-border)] bg-[var(--color-hts-panel)] p-8 text-center space-y-4 shadow-lg">
+        <div className="h-dvh w-full overflow-y-auto flex flex-col items-center justify-center bg-[var(--color-hts-bg)] text-foreground p-6">
+          <div className="max-w-sm w-full rounded-2xl border border-[var(--color-hts-border)] bg-[var(--color-hts-panel)] p-8 text-center space-y-4 shadow-lg my-auto">
             <div className="w-12 h-12 mx-auto rounded-2xl bg-blue-500/12 text-blue-500 flex items-center justify-center">
               <Cloud className="w-6 h-6" />
             </div>
@@ -140,8 +140,8 @@ function App() {
           </div>
         </div>
       ) : isCloudLoadError ? (
-        <div className="min-h-dvh w-full flex flex-col items-center justify-center bg-[var(--color-hts-bg)] text-foreground p-6">
-          <div className="max-w-md w-full rounded-2xl border border-amber-500/35 bg-[var(--color-hts-panel)] p-7 text-center space-y-4 shadow-lg">
+        <div className="h-dvh w-full overflow-y-auto flex flex-col items-center justify-center bg-[var(--color-hts-bg)] text-foreground p-6">
+          <div className="max-w-md w-full rounded-2xl border border-amber-500/35 bg-[var(--color-hts-panel)] p-7 text-center space-y-4 shadow-lg my-auto">
             <div className="w-12 h-12 mx-auto rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
               <AlertTriangle className="w-6 h-6" />
             </div>

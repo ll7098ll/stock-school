@@ -262,20 +262,11 @@ export function hasOppositeSectorConflict(a: NewsItem, b: NewsItem): boolean {
     }
   }
 
-  const stockA: Record<string, number> = {
-    ...(a.stockImpact ?? {}),
-    ...(a.stockImpactOverrides ?? {}),
-  };
-  const stockB: Record<string, number> = {
-    ...(b.stockImpact ?? {}),
-    ...(b.stockImpactOverrides ?? {}),
-  };
-  for (const [stockId, impactA] of Object.entries(stockA)) {
-    const impactB = stockB[stockId];
-    if (typeof impactA === 'number' && typeof impactB === 'number') {
-      if ((impactA > 0 && impactB < 0) || (impactA < 0 && impactB > 0)) {
-        return true;
-      }
+  for (const stock of INITIAL_STOCKS) {
+    const impactA = getNewsRawImpactForStock(a, stock);
+    const impactB = getNewsRawImpactForStock(b, stock);
+    if ((impactA > 0 && impactB < 0) || (impactA < 0 && impactB > 0)) {
+      return true;
     }
   }
   return false;

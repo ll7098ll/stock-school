@@ -31,14 +31,14 @@ type SortMode = 'default' | 'changeDesc' | 'profitDesc' | 'profitAsc' | 'valueDe
 function Sparkline({ history, isUp }: { history: number[]; isUp: boolean }) {
   const points = useMemo(() => {
     if (history.length < 2) return '';
-    const max = Math.max(...history);
-    const min = Math.min(...history);
+    const recent = history.slice(-10);
+    const max = Math.max(...recent);
+    const min = Math.min(...recent);
     const range = max - min === 0 ? 1 : max - min;
     const width = 48;
     const height = 14;
 
-    return history
-      .slice(-10)
+    return recent
       .map((val, index, arr) => {
         const x = (index / (arr.length - 1)) * width;
         const y = height - 1 - ((val - min) / range) * (height - 2);
@@ -81,11 +81,17 @@ export default function StockList({
   const sectorFilter =
     controlledSectorFilter !== undefined ? controlledSectorFilter : internalSectorFilter;
 
+  const isHoldingsOnlySort = (mode: SortMode) =>
+    mode === 'valueDesc' || mode === 'profitDesc' || mode === 'profitAsc';
+
   const [prevControlledSector, setPrevControlledSector] = useState(controlledSectorFilter);
   if (controlledSectorFilter !== prevControlledSector) {
     setPrevControlledSector(controlledSectorFilter);
-    if (controlledSectorFilter && viewMode === 'holdings') {
+    if (controlledSectorFilter && viewMode !== 'all') {
       setViewMode('all');
+      if (isHoldingsOnlySort(sortMode)) {
+        setSortMode('default');
+      }
     }
   }
 
@@ -158,12 +164,21 @@ export default function StockList({
         const aH = holdingMetrics(a);
         const bH = holdingMetrics(b);
         if (sortMode === 'valueDesc') {
-          return (bH?.value ?? -Infinity) - (aH?.value ?? -Infinity);
+          const aVal = aH?.value ?? -Infinity;
+          const bVal = bH?.value ?? -Infinity;
+          if (aVal === bVal) return a.name.localeCompare(b.name);
+          return bVal - aVal;
         }
         if (sortMode === 'profitDesc') {
-          return (bH?.profitRate ?? -Infinity) - (aH?.profitRate ?? -Infinity);
+          const aVal = aH?.profitRate ?? -Infinity;
+          const bVal = bH?.profitRate ?? -Infinity;
+          if (aVal === bVal) return a.name.localeCompare(b.name);
+          return bVal - aVal;
         }
-        return (aH?.profitRate ?? Infinity) - (bH?.profitRate ?? Infinity);
+        const aVal = aH?.profitRate ?? Infinity;
+        const bVal = bH?.profitRate ?? Infinity;
+        if (aVal === bVal) return a.name.localeCompare(b.name);
+        return aVal - bVal;
       }
       if (a.sector !== b.sector) return a.sector.localeCompare(b.sector);
       return a.name.localeCompare(b.name);
@@ -548,7 +563,12 @@ export default function StockList({
               {(viewMode === 'holdings' || viewMode === 'watchlist') && (
                 <button
                   type="button"
-                  onClick={() => setViewMode('all')}
+                  onClick={() => {
+                    setViewMode('all');
+                    if (isHoldingsOnlySort(sortMode)) {
+                      setSortMode('default');
+                    }
+                  }}
                   className="text-xs font-black text-[var(--color-accent-gold)] hover:underline cursor-pointer"
                 >
                   전체 종목 보러가기 →

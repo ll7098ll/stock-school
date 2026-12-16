@@ -183,13 +183,21 @@ export default function PriceChart({ stockId, onTradeClick, onAnalyzeClick }: Pr
     });
     volumeSeries.setData(volumeData);
 
-    chart.timeScale().fitContent();
+    let hadValidSize = container.clientWidth > 0 && container.clientHeight > 0;
+    if (hadValidSize) {
+      chart.timeScale().fitContent();
+    }
 
     // Resize observer
     const resizeObserver = new ResizeObserver((entries) => {
       if (!entries || entries.length === 0) return;
       const { width, height } = entries[0].contentRect;
+      if (width <= 0 || height <= 0) return;
       chart.applyOptions({ width, height });
+      if (!hadValidSize) {
+        hadValidSize = true;
+        chart.timeScale().fitContent();
+      }
     });
     resizeObserver.observe(container);
 

@@ -174,6 +174,7 @@ export default function NewsPanel({
 
   const tab = activeTab ?? internalTab;
   const setTab = (next: 'current' | 'previous') => {
+    setCollapsedOnMobile(false);
     setInternalTab(next);
     onTabChange?.(next);
   };
@@ -935,7 +936,9 @@ export default function NewsPanel({
                         tabIndex={0}
                         onClick={() => {
                           if (isSelected) {
-                            setCollapsedOnMobile(true);
+                            if (typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches) {
+                              setCollapsedOnMobile(true);
+                            }
                           } else {
                             setCollapsedOnMobile(false);
                             setSelectedNewsId(item.id);

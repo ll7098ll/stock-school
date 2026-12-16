@@ -9,12 +9,11 @@ import {
 import { Button } from '../ui/button';
 import { ShieldAlert, CheckCircle2, UserCheck } from 'lucide-react';
 import type { LegalTab } from './LegalModals';
-import { safeLocalStorage } from '../../lib/safeStorage';
 
 interface GoogleConsentModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onProceedGoogle: () => void;
+  onProceedGoogle: (ageStatus: 'over14' | 'under14_consented') => void;
   onUseGuestInstead: () => void;
   onOpenLegal: (tab: LegalTab) => void;
   isLoading: boolean;
@@ -31,19 +30,22 @@ export default function GoogleConsentModal({
   const [ageStatus, setAgeStatus] = useState<'none' | 'over14' | 'under14_consented'>('none');
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [agreePrivacy, setAgreePrivacy] = useState(false);
+  const [prevOpen, setPrevOpen] = useState(open);
+
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (!open) {
+      setAgeStatus('none');
+      setAgreeTerms(false);
+      setAgreePrivacy(false);
+    }
+  }
 
   const canProceed = ageStatus !== 'none' && agreeTerms && agreePrivacy && !isLoading;
 
   const handleConfirm = () => {
     if (!canProceed) return;
-    safeLocalStorage.setItem(
-      'stockschool_consent_v1',
-      JSON.stringify({
-        ageStatus,
-        agreedAt: new Date().toISOString(),
-      })
-    );
-    onProceedGoogle();
+    onProceedGoogle(ageStatus);
   };
 
   return (

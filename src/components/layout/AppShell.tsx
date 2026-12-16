@@ -121,7 +121,7 @@ export default function AppShell({
 
   return (
     <div
-      className="flex h-screen w-screen overflow-hidden bg-[var(--color-hts-bg)] text-foreground font-sans antialiased"
+      className="flex flex-col lg:flex-row h-screen w-screen overflow-hidden bg-[var(--color-hts-bg)] text-foreground font-sans antialiased"
       style={{ height: '100dvh' }}
     >
       {/* LEFT SIDEBAR (Desktop Only: lg and up) */}
@@ -441,12 +441,8 @@ export default function AppShell({
         </div>
       </aside>
 
-      {/* MOBILE / TABLET LAYOUT (under lg) */}
-      <div
-        className="flex lg:hidden flex-col w-full h-screen overflow-hidden"
-        style={{ height: '100dvh' }}
-      >
-        <header className="h-14 shrink-0 bg-[var(--color-hts-panel)] border-b border-[var(--color-hts-border)] flex items-center justify-between px-3 z-20 shadow-sm gap-2">
+      {/* MOBILE / TABLET TOP HEADER (under lg) */}
+      <header className="flex lg:hidden h-14 shrink-0 bg-[var(--color-hts-panel)] border-b border-[var(--color-hts-border)] items-center justify-between px-3 z-20 shadow-sm gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <SchoolLogo className="w-7 h-7 shrink-0 filter drop-shadow-sm" />
             <div className="min-w-0">
@@ -537,11 +533,15 @@ export default function AppShell({
               <LogOut className="w-4 h-4" />
             </Button>
           </div>
-        </header>
+      </header>
 
-        <div className="flex-1 min-h-0 overflow-hidden relative flex flex-col">{children}</div>
+      {/* SINGLE SHARED MAIN WRAPPER (Mobile, Tablet & Desktop) */}
+      <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden relative z-10">
+        {children}
+      </div>
 
-        <nav className="h-16 shrink-0 bg-[var(--color-hts-panel)] border-t border-[var(--color-hts-border)] grid grid-cols-4 pb-safe z-20 shadow-lg">
+      {/* MOBILE / TABLET BOTTOM NAVIGATION (under lg) */}
+      <nav className="grid lg:hidden h-16 shrink-0 bg-[var(--color-hts-panel)] border-t border-[var(--color-hts-border)] grid-cols-4 pb-safe z-20 shadow-lg">
           {menuItems.map((item) => {
             const isActive = activeWorkspace === item.id;
             const isNews = item.id === 'news';
@@ -577,13 +577,7 @@ export default function AppShell({
               </button>
             );
           })}
-        </nav>
-      </div>
-
-      {/* RIGHT SIDE MAIN WRAPPER (Desktop Only: lg and up) */}
-      <div className="hidden lg:flex flex-1 flex-col min-w-0 overflow-hidden relative z-10">
-        {children}
-      </div>
+      </nav>
 
       {/* Settings & Account Deletion Modal */}
       <AccountSettingsModal

@@ -119,4 +119,4 @@
 
 ---
 
-[1.0.0]: https://github.com/your-username/stock-school/releases/tag/v1.0.0
+[1.0.0]: https://github.com/ll7098ll/stock-school/releases/tag/v1.0.0

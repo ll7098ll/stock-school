@@ -24,7 +24,7 @@
 ### 1단계: 프로젝트 클론
 
 ```bash
-git clone https://github.com/your-username/stock-school.git
+git clone https://github.com/ll7098ll/stock-school.git
 cd stock-school
 ```
 

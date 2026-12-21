@@ -61,7 +61,7 @@ git clone https://github.com/YOUR_USERNAME/stock-school.git
 cd stock-school
 
 # 3. 원본 저장소를 upstream으로 추가
-git remote add upstream https://github.com/ORIGINAL_OWNER/stock-school.git
+git remote add upstream https://github.com/ll7098ll/stock-school.git
 
 # 4. 의존성 설치
 npm install

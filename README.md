@@ -7,7 +7,7 @@
 **뉴스 분석과 모의 매매로 배우는 초·중등 실전 금융투자 교육 시뮬레이터**  
 *Gamified Financial Literacy & Mock Stock Market Education Simulator*
 
-![React](https://img.shields.io/badge/React-19_TypeScript-3178C6?style=flat-square&logo=react&logoColor=61DAFB) ![FinEd](https://img.shields.io/badge/FinEd-34_Virtual_Stocks-059669?style=flat-square) ![Mode](https://img.shields.io/badge/Mode-Guest_%26_Cloud_Sync-D97706?style=flat-square) [![License: MIT](https://img.shields.io/badge/License-MIT-10B981?style=flat-square)](./LICENSE) [![Live Demo](https://img.shields.io/badge/Live_Demo-GitHub_Pages-10B981?style=flat-square&logo=githubpages&logoColor=white)](https://ll7098ll.github.io/stock-school/)
+![React](https://img.shields.io/badge/React-19_TypeScript-3178C6?style=flat-square&logo=react&logoColor=61DAFB) ![FinEd](https://img.shields.io/badge/FinEd-34_Virtual_Stocks-059669?style=flat-square) ![Mode](https://img.shields.io/badge/Mode-Guest_%26_Cloud_Sync-D97706?style=flat-square) [![License: MIT](https://img.shields.io/badge/License-MIT-10B981?style=flat-square)](./LICENSE) [![Deploy](https://github.com/ll7098ll/stock-school/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/ll7098ll/stock-school/actions/workflows/deploy-pages.yml) [![Live Demo](https://img.shields.io/badge/Live_Demo-GitHub_Pages-10B981?style=flat-square&logo=githubpages&logoColor=white)](https://ll7098ll.github.io/stock-school/)
 
 [🌐 라이브 데모](https://ll7098ll.github.io/stock-school/) · [✨ 핵심 기능](#-핵심-기능) · [🔄 아키텍처](#-아키텍처-및-워크플로) · [🚀 빠른 시작](#-시작하기) · [📁 프로젝트 구조](#-프로젝트-구조)
 
@@ -37,7 +37,7 @@
       보유 비중, 평가 손익, 분산 투자 지표를 직관적인 차트와 대시보드로 추적하며 위험 관리 습관을 기릅니다.
     </td>
     <td width="50%" valign="top">
-      <img src="./docs/assets/icons/f4.svg" width="32" align="left" hspace="10" alt="무로그인 게스트 모드 & 클라우드 동기화" />
+      <img src="./docs/assets/icons/f4.svg" width="32" align="left" hspace="10" alt="무로그인 게스트 모드 &amp; 클라우드 동기화" />
       <strong>무로그인 게스트 모드 & 클라우드 동기화</strong><br/><br/>
       GitHub Pages에서 로그인 없이 로컬 게스트 모드로 즉시 체험 가능하며, Firebase 연동 시 학급 클라우드 저장도 지원합니다.
     </td>
@@ -257,7 +257,7 @@
 
 ```bash
 # 1. 저장소 클론
-git clone https://github.com/your-username/stock-school.git
+git clone https://github.com/ll7098ll/stock-school.git
 cd stock-school
 
 # 2. 의존성 설치
